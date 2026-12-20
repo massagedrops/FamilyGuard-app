@@ -1,0 +1,422 @@
+<title>KidsEye admin console</title>
+<meta name="claude:search" content="Admin console for the KidsEye Monitor / FamilyGuard Firebase project. Sign in with the admin email and password to see every paired device's PRO status and expiry, approve or reject pending bKash payment requests, grant free PRO to any 6-digit pair code, or instantly revoke PRO from a code. Looks like a small internal ops dashboard with a sign-in screen, status table and action cards.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: a locked header band, then stacked action cards, then a scannable status table -- ops-console feel, not marketing */
+:root{
+  --bg:#f3f4f8; --surface:#ffffff; --border:#e2e4ec; --fg:#111827; --muted:#6b7280;
+  --accent:#4f46e5; --accent-fg:#ffffff;
+  --success:#16a34a; --success-bg:#eafbea; --danger:#dc2626; --danger-bg:#fdecec; --warn:#b45309; --warn-bg:#fff6e6;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1115; --surface:#191c24; --border:#2a2e38; --fg:#eef0f6; --muted:#9398a6;
+    --accent:#6f68f0; --accent-fg:#ffffff;
+    --success:#34d072; --success-bg:#132a1c; --danger:#ff6b6b; --danger-bg:#2e1414; --warn:#f3b556; --warn-bg:#2c2010;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --surface:#191c24; --border:#2a2e38; --fg:#eef0f6; --muted:#9398a6;
+  --accent:#6f68f0; --accent-fg:#ffffff;
+  --success:#34d072; --success-bg:#132a1c; --danger:#ff6b6b; --danger-bg:#2e1414; --warn:#f3b556; --warn-bg:#2c2010;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:'Inter',system-ui,sans-serif;
+  padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+h1,h2,.display{font-family:'Space Grotesk',system-ui,sans-serif}
+.tabular{font-variant-numeric:tabular-nums}
+.wrap{max-width:760px; margin:0 auto; padding-block:28px 60px; display:flex; flex-direction:column; gap:18px;}
+.topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+.topbar h1{font-size:1.3rem; margin:0; letter-spacing:-0.01em;}
+.who{font-size:0.78rem; color:var(--muted);}
+.signout{font-size:0.78rem; color:var(--accent); background:none; border:none; cursor:pointer; font-weight:600; padding:4px 0;}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:10px;}
+.card h2{font-size:0.98rem; margin:0; display:flex; align-items:center; gap:8px;}
+.card p.hint{margin:0; font-size:0.8rem; color:var(--muted); line-height:1.4;}
+input[type=text], input[type=email], input[type=password]{
+  width:100%; border:1px solid var(--border); background:var(--bg); color:var(--fg);
+  border-radius:9px; padding:10px 12px; font-size:0.95rem; font-family:inherit;
+}
+input:focus{outline:2px solid var(--accent); outline-offset:1px;}
+.row{display:flex; gap:8px; flex-wrap:wrap;}
+button{font-family:inherit; cursor:pointer; border:none;}
+.btn{border-radius:10px; padding:10px 14px; font-size:0.85rem; font-weight:600; flex:1; min-width:100px;}
+.btn-accent{background:var(--accent); color:var(--accent-fg);}
+.btn-danger{background:var(--danger); color:#fff;}
+.btn-success{background:var(--success); color:#fff;}
+.btn-ghost{background:transparent; color:var(--accent); border:1px solid var(--border);}
+.btn:disabled{opacity:0.55; cursor:default;}
+.badge{display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700; letter-spacing:0.01em; white-space:nowrap;}
+.badge-active{background:var(--success-bg); color:var(--success);}
+.badge-expired{background:var(--danger-bg); color:var(--danger);}
+.badge-none{background:var(--border); color:var(--muted);}
+.toast{position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%);
+  background:var(--fg); color:var(--bg); padding:10px 18px; border-radius:10px; font-size:0.85rem; font-weight:600;
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50; max-width:90vw; text-align:center;}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(-4px);}
+table{width:100%; border-collapse:collapse; font-size:0.84rem;}
+th{text-align:left; color:var(--muted); font-weight:600; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em; padding:6px 8px; border-bottom:1px solid var(--border);}
+td{padding:9px 8px; border-bottom:1px solid var(--border); vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+.tablewrap{overflow-x:auto;}
+.empty{color:var(--muted); font-size:0.85rem; padding:10px 2px;}
+.login-wrap{min-height:80vh; display:flex; align-items:center; justify-content:center; padding-block:40px;}
+.login-card{width:100%; max-width:340px; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:28px; display:flex; flex-direction:column; gap:12px;}
+.login-card h1{font-size:1.3rem; margin:0;}
+.login-card p{margin:0 0 4px; color:var(--muted); font-size:0.85rem;}
+.err{color:var(--danger); font-size:0.8rem;}
+.spin{display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:sp .7s linear infinite; vertical-align:-2px; margin-right:6px;}
+@keyframes sp{to{transform:rotate(360deg)}}
+.confirmbar{display:flex; align-items:center; gap:8px; background:var(--danger-bg); border-radius:10px; padding:8px 10px; font-size:0.8rem; color:var(--danger); flex-wrap:wrap;}
+.sub{font-size:0.78rem; color:var(--muted);}
+@media (prefers-reduced-motion: reduce){ .spin{animation:none;} }
+</style>
+
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDro53eks7Du9Nqerm0cCYsR1njw5y_Wwc",
+  authDomain: "kidseye-monitor.firebaseapp.com",
+  projectId: "kidseye-monitor",
+  storageBucket: "kidseye-monitor.firebasestorage.app",
+  messagingSenderId: "140103116009",
+  appId: "1:140103116009:web:ed710f5ff5de32c1b47c78"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const PLAN_DAYS = { monthly: 30, three_month: 90, yearly: 365 };
+const PLAN_LABEL = { monthly: "1 Month", three_month: "3 Months", yearly: "12 Months" };
+
+const app = document.getElementById('app');
+const toastEl = document.getElementById('toast');
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=> toastEl.classList.remove('show'), 3200);
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtDate(ms){
+  if(!ms) return '—';
+  const d = new Date(ms);
+  return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) + ', ' + d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtRelative(ms){
+  if(!ms) return 'Never synced';
+  const diff = Date.now() - ms;
+  if(diff < 0) return 'Just now';
+  const mins = diff/60000;
+  if(mins < 1) return 'Just now';
+  if(mins < 60) return Math.round(mins) + 'm ago';
+  const hrs = mins/60;
+  if(hrs < 24) return Math.round(hrs) + 'h ago';
+  const days = hrs/24;
+  if(days < 30) return Math.round(days) + 'd ago';
+  return fmtDate(ms);
+}
+
+// ---------------- render: login ----------------
+function renderLogin(err){
+  app.innerHTML = `
+    <div class="login-wrap">
+      <div class="login-card">
+        <h1 class="display">🔐 Admin login</h1>
+        <p>Sign in with the admin account to manage PRO status and payments.</p>
+        <input type="email" id="loginEmail" placeholder="Admin email" autocomplete="username">
+        <input type="password" id="loginPw" placeholder="Password" autocomplete="current-password">
+        ${err ? `<div class="err">⚠️ ${esc(err)}</div>` : ''}
+        <button class="btn btn-accent" id="loginBtn" style="padding:12px;">Sign in</button>
+      </div>
+    </div>`;
+  const emailEl = document.getElementById('loginEmail');
+  const pwEl = document.getElementById('loginPw');
+  const btn = document.getElementById('loginBtn');
+  function go(){
+    const em = emailEl.value.trim(), pw = pwEl.value;
+    if(!em || !pw){ toast('Enter both email and password.'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Signing in…';
+    auth.signInWithEmailAndPassword(em, pw).catch(e=>{
+      renderLogin(e.message);
+    });
+  }
+  btn.addEventListener('click', go);
+  pwEl.addEventListener('keydown', e=>{ if(e.key==='Enter') go(); });
+}
+
+// ---------------- render: main ----------------
+let pairsCache = [];
+let pendingCache = [];
+
+function renderMain(){
+  const email = auth.currentUser ? auth.currentUser.email : '';
+  app.innerHTML = `
+    <div class="wrap">
+      <div class="topbar">
+        <h1>💳 KidsEye admin</h1>
+        <div style="text-align:right;">
+          <div class="who tabular">${esc(email)}</div>
+          <button class="signout" id="signOutBtn">Sign out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎁 Grant free PRO</h2>
+        <p class="hint">No payment needed — extends on top of any time already left on the code.</p>
+        <input type="text" id="grantCode" placeholder="Pair code, e.g. 582913" maxlength="6" class="tabular">
+        <div class="row">
+          <button class="btn btn-accent" data-plan="monthly">1 Month</button>
+          <button class="btn btn-accent" data-plan="three_month">3 Months</button>
+          <button class="btn btn-accent" data-plan="yearly">12 Months</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🚫 Revoke PRO</h2>
+        <p class="hint">Turns PRO off right now for this code — use when a payment was approved but never actually arrived.</p>
+        <input type="text" id="revokeCode" placeholder="Pair code, e.g. 582913" maxlength="6" class="tabular">
+        <div id="revokeArea">
+          <button class="btn btn-danger" id="revokeAskBtn" style="width:100%;">Revoke PRO now</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h2>⏳ Pending payments</h2>
+          <button class="btn-ghost" id="refreshBtn" style="border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:600;">↻ Refresh</button>
+        </div>
+        <div id="pendingList"><p class="empty">Loading…</p></div>
+      </div>
+
+      <div class="card">
+        <h2>📋 All pair codes — PRO &amp; activity</h2>
+        <div id="pairsSummary" class="sub tabular"></div>
+        <input type="text" id="pairsFilter" placeholder="Filter by pair code…" class="tabular" style="max-width:220px;">
+        <div class="tablewrap">
+          <table id="pairsTable"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('signOutBtn').addEventListener('click', ()=> auth.signOut());
+  document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadPending(); loadPairs(); });
+  document.getElementById('pairsFilter').addEventListener('input', renderPairsTable);
+
+  document.querySelectorAll('[data-plan]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const code = document.getElementById('grantCode').value.trim();
+      if(code.length !== 6){ toast('Enter the 6-digit pair code.'); return; }
+      const planKey = btn.dataset.plan;
+      document.querySelectorAll('[data-plan]').forEach(b=>b.disabled=true);
+      approvePlan(code, planKey).then(()=>{
+        toast(`Granted ${PLAN_LABEL[planKey]} free PRO to ${code}`);
+        document.getElementById('grantCode').value = '';
+        loadPairs();
+      }).catch(e=> toast('Could not grant — ' + e.message))
+        .finally(()=> document.querySelectorAll('[data-plan]').forEach(b=>b.disabled=false));
+    });
+  });
+
+  bindRevokeAsk();
+
+  loadPending();
+  loadPairs();
+}
+
+function resetRevokeArea(){
+  const area = document.getElementById('revokeArea');
+  if(!area) return;
+  area.innerHTML = '<button class="btn btn-danger" id="revokeAskBtn" style="width:100%;">Revoke PRO now</button>';
+  bindRevokeAsk();
+}
+
+function bindRevokeAsk(){
+  const askBtn = document.getElementById('revokeAskBtn');
+  if(!askBtn) return;
+  askBtn.addEventListener('click', ()=>{
+    const code = document.getElementById('revokeCode').value.trim();
+    if(code.length !== 6){ toast('Enter the 6-digit pair code.'); return; }
+    const area = document.getElementById('revokeArea');
+    area.innerHTML = `
+      <div class="confirmbar">
+        <span>Revoke PRO for <strong class="tabular">${esc(code)}</strong>?</span>
+        <button class="btn btn-danger" id="revokeYes" style="flex:0; min-width:70px; padding:6px 12px;">Yes, revoke</button>
+        <button class="btn btn-ghost" id="revokeNo" style="flex:0; min-width:70px; padding:6px 12px;">Cancel</button>
+      </div>`;
+    document.getElementById('revokeNo').addEventListener('click', resetRevokeArea);
+    document.getElementById('revokeYes').addEventListener('click', (e)=>{
+      e.target.disabled = true;
+      revokePro(code).then(()=>{
+        toast(`PRO revoked for ${code}`);
+        document.getElementById('revokeCode').value = '';
+        resetRevokeArea();
+        loadPairs();
+      }).catch(err=>{
+        toast('Could not revoke — ' + err.message);
+        resetRevokeArea();
+      });
+    });
+  });
+}
+
+// ---------------- data ops (mirrors AdminApprovalActivity.java) ----------------
+function approvePlan(code, planKey){
+  const days = PLAN_DAYS[planKey];
+  const durationMs = days * 24 * 60 * 60 * 1000;
+  const ref = db.collection('pairs').doc(code);
+  return ref.get().then(snap=>{
+    const now = Date.now();
+    const currentExpiry = snap.exists ? snap.data().proExpiresAt : null;
+    const base = (currentExpiry && currentExpiry > now) ? currentExpiry : now;
+    const newExpiry = base + durationMs;
+    return ref.update({
+      proExpiresAt: newExpiry,
+      planType: planKey,
+      lastApprovedAt: now
+    });
+  });
+}
+function revokePro(code){
+  const now = Date.now();
+  return db.collection('pairs').doc(code).update({
+    proExpiresAt: now,
+    lastRevokedAt: now
+  });
+}
+
+function loadPending(){
+  const el = document.getElementById('pendingList');
+  if(!el) return;
+  el.innerHTML = '<p class="empty">Loading…</p>';
+  db.collectionGroup('payments').where('status','==','pending').get().then(res=>{
+    const docs = [];
+    res.forEach(d=> docs.push(d));
+    docs.sort((a,b)=> (b.data().requestedAt||0) - (a.data().requestedAt||0));
+    pendingCache = docs;
+    renderPending();
+  }).catch(e=>{
+    el.innerHTML = `<p class="empty err">Could not load: ${esc(e.message)}</p>`;
+  });
+}
+
+function renderPending(){
+  const el = document.getElementById('pendingList');
+  if(!el) return;
+  if(pendingCache.length === 0){ el.innerHTML = '<p class="empty">No pending requests.</p>'; return; }
+  el.innerHTML = pendingCache.map((d,i)=>{
+    const data = d.data();
+    const code = d.ref.parent.parent.id;
+    const planLabel = PLAN_LABEL[data.plan] || 'Unknown plan';
+    const amount = (data.amount==null) ? '?' : Math.round(data.amount);
+    return `
+      <div class="card" style="padding:12px; gap:6px;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <strong class="tabular">Code: ${esc(code)}</strong>
+          <span class="sub">${fmtDate(data.requestedAt)}</span>
+        </div>
+        <div class="sub">${esc(planLabel)} · ৳${esc(amount)}</div>
+        <div class="sub">Method: ${esc(data.method||'?')} · TrxID: <span class="tabular">${esc(data.trxId||'?')}</span></div>
+        <div class="row" style="margin-top:4px;">
+          <button class="btn btn-success" data-i="${i}" data-act="approve">✓ Approve</button>
+          <button class="btn btn-danger" data-i="${i}" data-act="reject">✕ Reject</button>
+        </div>
+      </div>`;
+  }).join('');
+  el.querySelectorAll('[data-act]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const i = Number(btn.dataset.i);
+      const d = pendingCache[i];
+      const data = d.data();
+      const code = d.ref.parent.parent.id;
+      const planLabel = PLAN_LABEL[data.plan] || 'Unknown plan';
+      el.querySelectorAll('button').forEach(b=>b.disabled=true);
+      if(btn.dataset.act === 'approve'){
+        if(!PLAN_DAYS[data.plan]){ toast('Unknown plan on this request — cannot approve automatically.'); renderPending(); return; }
+        approvePlan(code, data.plan).then(()=> d.ref.update({status:'approved', approvedAt: Date.now()}))
+          .then(()=>{ toast(`Approved: ${code} (${planLabel})`); loadPending(); loadPairs(); })
+          .catch(e=>{ toast('Could not approve — ' + e.message); renderPending(); });
+      } else {
+        d.ref.update({status:'rejected', rejectedAt: Date.now()})
+          .then(()=>{ toast('Rejected.'); loadPending(); })
+          .catch(e=>{ toast('Could not reject: ' + e.message); renderPending(); });
+      }
+    });
+  });
+}
+
+function loadPairs(){
+  const tbody = document.querySelector('#pairsTable tbody');
+  if(tbody) tbody.innerHTML = '<tr><td class="empty">Loading…</td></tr>';
+  db.collection('pairs').get().then(res=>{
+    const docs = [];
+    res.forEach(d=> docs.push({ code: d.id, data: d.data() }));
+    docs.sort((a,b)=> (b.data.proExpiresAt||0) - (a.data.proExpiresAt||0));
+    pairsCache = docs;
+    renderPairsTable();
+  }).catch(e=>{
+    if(tbody) tbody.innerHTML = `<tr><td class="empty err">Could not load: ${esc(e.message)}</td></tr>`;
+  });
+}
+
+function renderPairsTable(){
+  const tbody = document.querySelector('#pairsTable tbody');
+  const summaryEl = document.getElementById('pairsSummary');
+  if(!tbody) return;
+  const filterEl = document.getElementById('pairsFilter');
+  const filter = filterEl ? filterEl.value.trim() : '';
+  const now = Date.now();
+  const DAY = 24*60*60*1000;
+
+  if(summaryEl){
+    const total = pairsCache.length;
+    const proActive = pairsCache.filter(r => r.data.proExpiresAt && r.data.proExpiresAt > now).length;
+    const usedLast24h = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < DAY).length;
+    const usedLast7d = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < 7*DAY).length;
+    summaryEl.innerHTML = `Total paired: <strong>${total}</strong> &nbsp;·&nbsp; PRO active: <strong>${proActive}</strong> &nbsp;·&nbsp; Used in last 24h: <strong>${usedLast24h}</strong> &nbsp;·&nbsp; Used in last 7 days: <strong>${usedLast7d}</strong>`;
+  }
+
+  let rows = pairsCache;
+  if(filter) rows = rows.filter(r => r.code.includes(filter));
+  if(rows.length === 0){ tbody.innerHTML = '<tr><td class="empty">No pair codes found.</td></tr>'; return; }
+  tbody.innerHTML = `
+    <tr><th>Code</th><th>Plan</th><th>PRO until</th><th>Status</th><th>Last active</th></tr>
+  ` + rows.map(r=>{
+    const exp = r.data.proExpiresAt;
+    let badge;
+    if(!exp) badge = '<span class="badge badge-none">Never activated</span>';
+    else if(exp > now) badge = '<span class="badge badge-active">● Active</span>';
+    else badge = '<span class="badge badge-expired">Expired</span>';
+    const infoAt = r.data.infoAt;
+    const recentlyUsed = infoAt && (now - infoAt) < DAY;
+    const lastActive = recentlyUsed
+      ? `<span class="badge badge-active">${esc(fmtRelative(infoAt))}</span>`
+      : `<span class="sub">${esc(fmtRelative(infoAt))}</span>`;
+    return `<tr>
+      <td class="tabular"><strong>${esc(r.code)}</strong></td>
+      <td>${esc(PLAN_LABEL[r.data.planType] || '—')}</td>
+      <td class="tabular">${fmtDate(exp)}</td>
+      <td>${badge}</td>
+      <td class="tabular">${lastActive}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ---------------- auth state ----------------
+auth.onAuthStateChanged(user=>{
+  if(user) renderMain();
+  else renderLogin(null);
+});
+</script>
