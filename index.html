@@ -1,50 +1,95 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="bn">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FamilyGuard</title>
-
-<meta property="og:title" content="FamilyGuard - পরিবারের জন্য প্যারেন্টাল কন্ট্রোল অ্যাপ">
-<meta property="og:description" content="সন্তানদের অনলাইন নিরাপত্তা, অ্যাপ ব্যবহার নিয়ন্ত্রণ, মোবাইল মনিটরিং">
-<meta property="og:image" content="https://massagedrops.github.io/FamilyGuard-app/cover.jpg">
-<meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1e1b4b,#7c3aed);font-family:system-ui,sans-serif;color:#111827}
-.card{background:#fff;border-radius:24px;margin:16px;max-width:460px;width:100%;text-align:center;overflow:hidden}
-.cover{width:100%;display:block}
-.inner{padding:28px}
-h1{margin:12px 0 4px}
-p.sub{color:#4b5563;margin:0 0 20px}
-.btn{display:block;background:linear-gradient(90deg,#4f46e5,#7c3aed);color:#fff;text-decoration:none;font-weight:700;padding:16px;border-radius:14px;font-size:18px}
-ol{text-align:left;line-height:1.7;padding-left:20px}
-.note{background:#eef2ff;color:#3730a3;border-radius:12px;padding:12px;text-align:left}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Noto Sans Bengali", "Hind Siliguri", Arial, sans-serif;
+    background: linear-gradient(160deg, #4b1d95 0%, #6d28d9 55%, #7c3aed 100%);
+    min-height: 100vh;
+    padding: 18px 12px 32px;
+  }
+  .card {
+    max-width: 560px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 22px;
+    padding: 18px 18px 26px;
+    box-shadow: 0 18px 45px rgba(0,0,0,.35);
+    text-align: center;
+  }
+  .banner { width: 100%; border-radius: 16px; display: block; }
+  h1 { font-size: 40px; margin: 20px 0 4px; color: #111827; }
+  .subtitle { font-size: 19px; color: #374151; margin-bottom: 18px; }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+    margin: 0 auto 20px;
+  }
+  .video-wrap iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .download {
+    display: block;
+    background: linear-gradient(90deg, #6d28d9, #7c3aed);
+    color: #fff;
+    text-decoration: none;
+    font-size: 23px;
+    font-weight: 700;
+    padding: 17px 10px;
+    border-radius: 16px;
+    margin-bottom: 22px;
+  }
+  ol {
+    text-align: left;
+    font-size: 18px;
+    line-height: 1.65;
+    color: #1f2937;
+    padding-left: 28px;
+    margin-bottom: 18px;
+  }
+  .note {
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 17px;
+    line-height: 1.55;
+  }
 </style>
 </head>
 <body>
-<div class="card">
-<img class="cover" src="cover.jpg" alt="FamilyGuard">
-<div class="inner">
-<h1>FamilyGuard</h1>
-<p class="sub">পরিবারের জন্য প্যারেন্টাল কন্ট্রোল অ্যাপ</p>
-<div style="position:relative;width:100%;padding-top:56.25%;margin:0 0 18px;">
-<iframe style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;border-radius:12px;"
-  src="https://www.youtube.com/embed/_c6_W21n6r8"
-  title="FamilyGuard - ইনস্টল ও ব্যবহারের ভিডিও"
-  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-  referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-</div>
-<a class="btn" href="FamilyGuard.apk" download>↓ অ্যাপ ডাউনলোড করুন</a>
-<ol>
-<li>উপরের বাটনে চাপ দিয়ে ফাইল নামান।</li>
-<li>নামা ফাইলে ট্যাপ করুন, তারপর <b>Install</b> চাপুন।</li>
-<li>"Install unknown apps" চাইলে <b>Allow</b> করুন।</li>
-<li>Play Protect সতর্কতা দিলে <b>Install anyway</b> চাপুন।</li>
-</ol>
-<div class="note">ফোনে আগে পুরোনো FamilyGuard থাকলে সেটা আনইনস্টল করে তারপর ইনস্টল করুন।</div>
-</div>
-</div>
+  <div class="card">
+    <img class="banner" src="banner.jpg" alt="FamilyGuard">
+    <h1>FamilyGuard</h1>
+    <p class="subtitle">পরিবারের জন্য প্যারেন্টাল কন্ট্রোল অ্যাপ</p>
+
+    <div class="video-wrap">
+      <iframe src="https://www.youtube.com/embed/4jt1-Ef0LAo" title="FamilyGuard ভিডিও" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+
+    <a class="download" href="https://github.com/massagedrops/FamilyGuard-app/releases/download/v1.0/FamilyGuard.apk">↓ অ্যাপ ডাউনলোড করুন</a>
+
+    <ol>
+      <li>উপরের বাটনে চাপ দিয়ে ফাইল নামান।</li>
+      <li>নামা ফাইলে ট্যাপ করুন, তারপর Install চাপুন।</li>
+      <li>"Install unknown apps" চাইলে Allow করুন।</li>
+      <li>Play Protect সতর্কতা দিলে Install anyway চাপুন।</li>
+    </ol>
+
+    <div class="note">ফোনে আগে পুরোনো FamilyGuard থাকলে সেটা আনইনস্টল করে তারপর ইনস্টল করুন।</div>
+  </div>
 </body>
 </html>

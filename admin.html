@@ -42,7 +42,7 @@ h1,h2,.display{font-family:'Space Grotesk',system-ui,sans-serif}
 .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:10px;}
 .card h2{font-size:0.98rem; margin:0; display:flex; align-items:center; gap:8px;}
 .card p.hint{margin:0; font-size:0.8rem; color:var(--muted); line-height:1.4;}
-input[type=text], input[type=email], input[type=password]{
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date]{
   width:100%; border:1px solid var(--border); background:var(--bg); color:var(--fg);
   border-radius:9px; padding:10px 12px; font-size:0.95rem; font-family:inherit;
 }
@@ -59,6 +59,12 @@ button{font-family:inherit; cursor:pointer; border:none;}
 .badge-active{background:var(--success-bg); color:var(--success);}
 .badge-expired{background:var(--danger-bg); color:var(--danger);}
 .badge-none{background:var(--border); color:var(--muted);}
+.badge-trial{background:var(--warn-bg); color:var(--warn);}
+.dot{width:8px; height:8px; border-radius:50%; display:inline-block; flex:none;}
+.dot-on{background:var(--success);}
+.dot-off{background:var(--muted); opacity:0.55;}
+.filterbtn{border:1px solid var(--border); background:transparent; color:var(--muted); border-radius:999px; padding:5px 12px; font-size:0.78rem; font-weight:600;}
+.filterbtn.on{background:var(--accent); color:var(--accent-fg); border-color:var(--accent);}
 .toast{position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%);
   background:var(--fg); color:var(--bg); padding:10px 18px; border-radius:10px; font-size:0.85rem; font-weight:600;
   opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50; max-width:90vw; text-align:center;}
@@ -78,6 +84,10 @@ tr:last-child td{border-bottom:none;}
 @keyframes sp{to{transform:rotate(360deg)}}
 .confirmbar{display:flex; align-items:center; gap:8px; background:var(--danger-bg); border-radius:10px; padding:8px 10px; font-size:0.8rem; color:var(--danger); flex-wrap:wrap;}
 .sub{font-size:0.78rem; color:var(--muted);}
+label.flabel{display:block; font-size:0.78rem; color:var(--muted); font-weight:600; margin-top:2px;}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+@media (max-width:520px){ .grid2{grid-template-columns:1fr;} }
+.btn-sm{flex:0; min-width:0; padding:6px 10px; font-size:0.78rem;}
 @media (prefers-reduced-motion: reduce){ .spin{animation:none;} }
 </style>
 
@@ -159,6 +169,7 @@ function renderLogin(err){
 
 // ---------------- render: main ----------------
 let pairsCache = [];
+let pairsView = 'all'; // all | connected | waiting | trial-running | trial-ended
 let pendingCache = [];
 
 function renderMain(){
@@ -202,9 +213,89 @@ function renderMain(){
       </div>
 
       <div class="card">
+        <h2>🎟️ Promo codes — YouTuber offers</h2>
+        <p class="hint">One code per YouTuber. In the app the parent only sees bonus days; the discount is your own record for manual payment outside the app.</p>
+        <label class="flabel">Code (letters &amp; numbers, 4–20) — e.g. RAHIM20</label>
+        <input type="text" id="promoCode" placeholder="RAHIM20" maxlength="20" style="text-transform:uppercase" class="tabular">
+        <label class="flabel">YouTuber / influencer name</label>
+        <input type="text" id="promoInfluencer" placeholder="Rahim Tech BD" maxlength="80">
+        <div class="grid2">
+          <div>
+            <label class="flabel">Discount % (manual payment, 0–90)</label>
+            <input type="number" id="promoDiscount" min="0" max="90" value="20">
+          </div>
+          <div>
+            <label class="flabel">Bonus days (added to PRO after purchase, 0–30)</label>
+            <input type="number" id="promoBonus" min="0" max="30" value="7">
+          </div>
+          <div>
+            <label class="flabel">Max uses (0 = unlimited)</label>
+            <input type="number" id="promoMax" min="0" value="0">
+          </div>
+          <div>
+            <label class="flabel">Expiry date (empty = no expiry)</label>
+            <input type="date" id="promoExpiry">
+          </div>
+        </div>
+        <button class="btn btn-accent" id="promoCreateBtn">Create promo code</button>
+        <div id="promoMsg" class="sub"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h2>🎟️ All promo codes</h2>
+          <button class="btn-ghost" id="promoRefreshBtn" style="border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:600;">↻ Refresh</button>
+        </div>
+        <div class="tablewrap">
+          <table id="promoTable"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table>
+        </div>
+        <p class="hint">"Uses" = how many parents applied the code. "Purchases" and "Sales" count only approved payments that carry the code — pay YouTuber commission on Purchases, not on Uses.</p>
+      </div>
+
+      <div class="card">
+        <h2>💰 Promo purchases (latest 200)</h2>
+        <div class="tablewrap">
+          <table id="promoBuyTable"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table>
+        </div>
+        <p class="hint">Only approved payments are listed. A manual sale granted by hand (Grant free PRO) creates no payment record, so it will not appear here — note those separately, or have the parent send a payment request so approving it records the sale.</p>
+      </div>
+
+      <div class="card">
+        <h2>🧾 Promo redemptions (latest 200)</h2>
+        <div class="tablewrap">
+          <table id="redeemTable"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>📋 All pair codes — PRO &amp; activity</h2>
+        <div class="tabular" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="width:10px; height:10px; border-radius:50%; background:var(--success); display:inline-block;"></span>
+          <span>Online now: <strong id="onlineCount" style="font-size:1.05rem;">…</strong></span>
+          <span class="sub">(phone active in last 10 min — child phones report every ~5 min)</span>
+          <button class="btn-ghost" id="onlineRefreshBtn" style="border-radius:8px; padding:4px 9px; font-size:0.78rem; font-weight:600;">↻ Refresh</button>
+          <span class="sub" id="onlineAt"></span>
+        </div>
+        <div class="tabular" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span>Connected pairs: <strong id="connectedCount" style="font-size:1.05rem;">…</strong></span>
+          <span class="sub">(parent + child joined together)</span>
+          <span class="sub" id="waitingCount"></span>
+        </div>
+        <div class="tabular" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span>Trial running: <strong id="trialRunningCount" style="font-size:1.05rem;">…</strong></span>
+          <span class="sub">·</span>
+          <span>Trial ended, no PRO: <strong id="trialEndedCount" style="font-size:1.05rem;">…</strong></span>
+          <span class="sub">(connected pairs without active PRO — 3-day free trial)</span>
+        </div>
         <div id="pairsSummary" class="sub tabular"></div>
-        <input type="text" id="pairsFilter" placeholder="Filter by pair code…" class="tabular" style="max-width:220px;">
+        <div class="row" style="align-items:center;">
+          <button class="filterbtn on" data-pairs-view="all">All</button>
+          <button class="filterbtn" data-pairs-view="connected">🟢 Connected</button>
+          <button class="filterbtn" data-pairs-view="waiting">⚪ Waiting for child</button>
+          <button class="filterbtn" data-pairs-view="trial-running">⏳ Trial running</button>
+          <button class="filterbtn" data-pairs-view="trial-ended">⌛ Trial ended</button>
+          <input type="text" id="pairsFilter" placeholder="Filter by pair code…" class="tabular" style="max-width:220px; flex:1; min-width:140px;">
+        </div>
         <div class="tablewrap">
           <table id="pairsTable"><tbody><tr><td class="empty">Loading…</td></tr></tbody></table>
         </div>
@@ -212,8 +303,18 @@ function renderMain(){
     </div>`;
 
   document.getElementById('signOutBtn').addEventListener('click', ()=> auth.signOut());
-  document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadPending(); loadPairs(); });
+  document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadPending(); loadPairs(); loadOnline(); });
+  document.getElementById('onlineRefreshBtn').addEventListener('click', loadOnline);
+  document.getElementById('promoRefreshBtn').addEventListener('click', loadPromo);
+  document.getElementById('promoCreateBtn').addEventListener('click', createPromoCode);
   document.getElementById('pairsFilter').addEventListener('input', renderPairsTable);
+  document.querySelectorAll('[data-pairs-view]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      pairsView = b.dataset.pairsView;
+      document.querySelectorAll('[data-pairs-view]').forEach(x=> x.classList.toggle('on', x === b));
+      renderPairsTable();
+    });
+  });
 
   document.querySelectorAll('[data-plan]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
@@ -234,6 +335,33 @@ function renderMain(){
 
   loadPending();
   loadPairs();
+  loadPromo();
+  loadOnline();
+  // Keep the online count fresh while the page is open and visible.
+  clearInterval(window._onlineTimer);
+  window._onlineTimer = setInterval(()=>{
+    if(document.visibilityState === 'visible' && auth.currentUser) loadOnline();
+  }, 30000);
+}
+
+// "Online now" = pair phones that reported in the last 10 minutes.
+// Child phones send a heartbeat (infoAt) about every 5 minutes while the
+// monitor service runs, so 10 minutes allows one missed heartbeat.
+// The query only reads recently-active pair docs, not the whole list.
+function loadOnline(){
+  const countEl = document.getElementById('onlineCount');
+  if(!countEl) return;
+  const cutoff = Date.now() - 10*60*1000;
+  db.collection('pairs').where('infoAt', '>', cutoff).get().then(res=>{
+    const el = document.getElementById('onlineCount');
+    if(!el) return;
+    el.textContent = res.size;
+    const at = document.getElementById('onlineAt');
+    if(at) at.textContent = '· updated ' + new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }).catch(e=>{
+    const el = document.getElementById('onlineCount');
+    if(el) el.textContent = '—';
+  });
 }
 
 function resetRevokeArea(){
@@ -329,6 +457,7 @@ function renderPending(){
         </div>
         <div class="sub">${esc(planLabel)} · ৳${esc(amount)}</div>
         <div class="sub">Method: ${esc(data.method||'?')} · TrxID: <span class="tabular">${esc(data.trxId||'?')}</span></div>
+        ${data.promoCode ? `<div class="sub">🎟️ Promo code: <strong class="tabular">${esc(data.promoCode)}</strong></div>` : ''}
         <div class="row" style="margin-top:4px;">
           <button class="btn btn-success" data-i="${i}" data-act="approve">✓ Approve</button>
           <button class="btn btn-danger" data-i="${i}" data-act="reject">✕ Reject</button>
@@ -371,6 +500,40 @@ function loadPairs(){
   });
 }
 
+// A pair is "connected" when the child phone has actually joined it:
+// childUid is set by the child app when it claims the code (it starts as
+// "" when the parent creates the code). infoAt is a fallback proof for any
+// older pair that reported in before childUid was recorded.
+function isPairConnected(data){
+  if(data.childUid && String(data.childUid).trim() !== '') return true;
+  return !!(data.infoAt && data.infoAt > 0);
+}
+
+// Free trial: 3 days (72h), separate from paid PRO (proExpiresAt).
+// Mirrors the parent app: trial counts from trialStart, falling back to
+// the pair's created time when trialStart was never written (old pairs).
+const TRIAL_MS = 72 * 60 * 60 * 1000;
+function trialStartOf(data){
+  if(data.trialStart && data.trialStart > 0) return data.trialStart;
+  if(data.created && data.created > 0) return data.created;
+  return 0;
+}
+// Trial state only matters for connected pairs without active PRO:
+// 'running' inside the 3 days, 'ended' after (or start unknown), else null.
+function trialState(data, now){
+  if(!isPairConnected(data)) return null;
+  if(data.proExpiresAt && data.proExpiresAt > now) return null;
+  const start = trialStartOf(data);
+  return (start > 0 && (now - start) < TRIAL_MS) ? 'running' : 'ended';
+}
+function fmtTrialLeft(data, now){
+  const leftMs = Math.max(0, TRIAL_MS - (now - trialStartOf(data)));
+  const mins = Math.floor(leftMs / 60000);
+  if(mins >= 1440) return Math.floor(mins/1440) + 'd ' + Math.floor((mins%1440)/60) + 'h left';
+  if(mins >= 60) return Math.floor(mins/60) + 'h ' + (mins%60) + 'm left';
+  return mins + 'm left';
+}
+
 function renderPairsTable(){
   const tbody = document.querySelector('#pairsTable tbody');
   const summaryEl = document.getElementById('pairsSummary');
@@ -385,33 +548,233 @@ function renderPairsTable(){
     const proActive = pairsCache.filter(r => r.data.proExpiresAt && r.data.proExpiresAt > now).length;
     const usedLast24h = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < DAY).length;
     const usedLast7d = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < 7*DAY).length;
+    const connected = pairsCache.filter(r => isPairConnected(r.data)).length;
+    const connEl = document.getElementById('connectedCount');
+    if(connEl) connEl.textContent = connected + ' / ' + total;
+    const waitEl = document.getElementById('waitingCount');
+    if(waitEl) waitEl.textContent = '· Waiting for child: ' + (total - connected);
+    const trialRunning = pairsCache.filter(r => trialState(r.data, now) === 'running').length;
+    const trialEnded = pairsCache.filter(r => trialState(r.data, now) === 'ended').length;
+    const trEl = document.getElementById('trialRunningCount');
+    if(trEl) trEl.textContent = trialRunning;
+    const teEl = document.getElementById('trialEndedCount');
+    if(teEl) teEl.textContent = trialEnded;
     summaryEl.innerHTML = `Total paired: <strong>${total}</strong> &nbsp;·&nbsp; PRO active: <strong>${proActive}</strong> &nbsp;·&nbsp; Used in last 24h: <strong>${usedLast24h}</strong> &nbsp;·&nbsp; Used in last 7 days: <strong>${usedLast7d}</strong>`;
   }
 
   let rows = pairsCache;
+  if(pairsView === 'connected') rows = rows.filter(r => isPairConnected(r.data));
+  else if(pairsView === 'waiting') rows = rows.filter(r => !isPairConnected(r.data));
+  else if(pairsView === 'trial-running') rows = rows.filter(r => trialState(r.data, now) === 'running');
+  else if(pairsView === 'trial-ended') rows = rows.filter(r => trialState(r.data, now) === 'ended');
   if(filter) rows = rows.filter(r => r.code.includes(filter));
   if(rows.length === 0){ tbody.innerHTML = '<tr><td class="empty">No pair codes found.</td></tr>'; return; }
   tbody.innerHTML = `
-    <tr><th>Code</th><th>Plan</th><th>PRO until</th><th>Status</th><th>Last active</th></tr>
+    <tr><th>Code</th><th>Connection</th><th>Plan</th><th>PRO until</th><th>Status</th><th>Last active</th></tr>
   ` + rows.map(r=>{
     const exp = r.data.proExpiresAt;
     let badge;
-    if(!exp) badge = '<span class="badge badge-none">Never activated</span>';
-    else if(exp > now) badge = '<span class="badge badge-active">● Active</span>';
-    else badge = '<span class="badge badge-expired">Expired</span>';
+    if(exp && exp > now) badge = '<span class="badge badge-active">● Active</span>';
+    else if(exp) badge = '<span class="badge badge-expired">Expired</span>';
+    else if(trialState(r.data, now) === 'running') badge = '<span class="badge badge-trial">⏳ Trial • ' + esc(fmtTrialLeft(r.data, now)) + '</span>';
+    else if(trialState(r.data, now) === 'ended') badge = '<span class="badge badge-expired">Trial ended</span>';
+    else badge = '<span class="badge badge-none">Never activated</span>';
     const infoAt = r.data.infoAt;
     const recentlyUsed = infoAt && (now - infoAt) < DAY;
     const lastActive = recentlyUsed
       ? `<span class="badge badge-active">${esc(fmtRelative(infoAt))}</span>`
       : `<span class="sub">${esc(fmtRelative(infoAt))}</span>`;
+    const onlineNow = infoAt && (now - infoAt) < 10*60*1000;
+    const connBadge = isPairConnected(r.data)
+      ? `<span class="badge badge-active"><span class="dot dot-on"></span>Connected${onlineNow ? ' • online' : ''}</span>`
+      : '<span class="badge badge-none"><span class="dot dot-off"></span>Waiting for child</span>';
     return `<tr>
       <td class="tabular"><strong>${esc(r.code)}</strong></td>
+      <td>${connBadge}</td>
       <td>${esc(PLAN_LABEL[r.data.planType] || '—')}</td>
       <td class="tabular">${fmtDate(exp)}</td>
       <td>${badge}</td>
       <td class="tabular">${lastActive}</td>
     </tr>`;
   }).join('');
+}
+
+
+// ---------------- promo codes (YouTuber offers) ----------------
+// Schema: promoCodes/{CODE} + promoRedemptions/{CODE}_{parentUid}.
+// Create/toggle/delete are admin-only in Firestore rules; parents can only
+// GET one code by name, never list them.
+function promoInt(id, min, max){
+  const v = parseInt(document.getElementById(id).value || '0', 10);
+  if(isNaN(v)) return min;
+  return Math.min(max, Math.max(min, v));
+}
+
+function createPromoCode(){
+  const code = document.getElementById('promoCode').value.trim().toUpperCase();
+  const msg = document.getElementById('promoMsg');
+  const btn = document.getElementById('promoCreateBtn');
+  if(!/^[A-Z0-9]{4,20}$/.test(code)){
+    msg.textContent = 'Code must be 4–20 letters/numbers, e.g. RAHIM20.';
+    return;
+  }
+  const expiry = document.getElementById('promoExpiry').value;
+  const data = {
+    influencer: document.getElementById('promoInfluencer').value.trim(),
+    discountPercent: promoInt('promoDiscount', 0, 90),
+    bonusDays: promoInt('promoBonus', 0, 30),
+    active: true,
+    maxUses: promoInt('promoMax', 0, 1000000),
+    usedCount: 0,
+    expiresAt: expiry ? new Date(expiry + 'T23:59:59').getTime() : 0,
+    createdAt: Date.now()
+  };
+  btn.disabled = true;
+  const ref = db.collection('promoCodes').doc(code);
+  ref.get().then(snap=>{
+    if(snap.exists) throw new Error('This code already exists.');
+    return ref.set(data);
+  }).then(()=>{
+    msg.textContent = '✅ ' + code + ' created — give this code to the YouTuber.';
+    toast('Promo code ' + code + ' created');
+    document.getElementById('promoCode').value = '';
+    loadPromo();
+  }).catch(e=>{
+    msg.textContent = 'Could not create: ' + e.message;
+  }).finally(()=>{ btn.disabled = false; });
+}
+
+// Approved payments carrying a promoCode = real purchases (commission base).
+// Apply-only redemptions never create a payment, so they are not counted here.
+function loadPromoPurchases(){
+  return db.collectionGroup('payments').where('status','==','approved').get().then(res=>{
+    const buys = [];
+    res.forEach(d=>{
+      const v = d.data();
+      if(!v.promoCode) return;
+      buys.push({
+        code: String(v.promoCode).toUpperCase(),
+        influencer: v.influencer || '',
+        pairCode: d.ref.parent.parent.id,
+        plan: v.plan || '',
+        amount: (typeof v.amount === 'number') ? v.amount : 0,
+        method: v.method || '',
+        when: v.approvedAt || v.requestedAt || 0
+      });
+    });
+    buys.sort((a,b)=> b.when - a.when);
+    return buys;
+  });
+}
+
+function renderPromoPurchases(buys){
+  const btbody = document.querySelector('#promoBuyTable tbody');
+  if(!btbody) return;
+  if(buys.length === 0){
+    btbody.innerHTML = '<tr><td class="empty">No promo purchases yet — applying a code alone does not count here.</td></tr>';
+    return;
+  }
+  let html = '<tr><th>Code</th><th>Pair code</th><th>Plan</th><th>Amount</th><th>Method</th><th>When</th></tr>';
+  buys.slice(0, 200).forEach(b=>{
+    html += '<tr>'
+      + '<td class="tabular"><strong>' + esc(b.code) + '</strong></td>'
+      + '<td class="tabular">' + esc(b.pairCode) + '</td>'
+      + '<td>' + esc(PLAN_LABEL[b.plan] || b.plan || '—') + '</td>'
+      + '<td class="tabular">৳' + esc(Math.round(b.amount)) + '</td>'
+      + '<td>' + esc(b.method || '—') + '</td>'
+      + '<td class="tabular">' + esc(fmtDate(b.when)) + '</td></tr>';
+  });
+  btbody.innerHTML = html;
+}
+
+function loadPromo(){
+  const tbody = document.querySelector('#promoTable tbody');
+  const rtbody = document.querySelector('#redeemTable tbody');
+  if(tbody) tbody.innerHTML = '<tr><td class="empty">Loading…</td></tr>';
+  const buysPromise = loadPromoPurchases().catch(e=>{
+    const btbody = document.querySelector('#promoBuyTable tbody');
+    if(btbody) btbody.innerHTML = '<tr><td class="empty err">Could not load purchases: ' + esc(e.message) + '</td></tr>';
+    return [];
+  });
+  Promise.all([
+    db.collection('promoCodes').orderBy('createdAt','desc').get(),
+    buysPromise
+  ]).then(([res, buys])=>{
+    renderPromoPurchases(buys);
+    if(!tbody) return;
+    if(res.empty){ tbody.innerHTML = '<tr><td class="empty">No promo codes yet.</td></tr>'; return; }
+    const stats = {};
+    buys.forEach(b=>{
+      if(!stats[b.code]) stats[b.code] = { count: 0, sales: 0 };
+      stats[b.code].count++;
+      stats[b.code].sales += b.amount;
+    });
+    const now = Date.now();
+    let html = '<tr><th>Code</th><th>Influencer</th><th>Offer</th><th>Uses</th><th>Purchases</th><th>Sales</th><th>Status</th><th>Action</th></tr>';
+    res.forEach(d=>{
+      const v = d.data();
+      const expired = v.expiresAt > 0 && v.expiresAt < now;
+      let badge;
+      if(!v.active) badge = '<span class="badge badge-expired">Off</span>';
+      else if(expired) badge = '<span class="badge badge-expired">Expired</span>';
+      else badge = '<span class="badge badge-active">● Active</span>';
+      const uses = (v.usedCount||0) + (v.maxUses > 0 ? ' / ' + v.maxUses : '');
+      const expiryNote = v.expiresAt > 0 ? '<div class="sub">until ' + esc(fmtDate(v.expiresAt)) + '</div>' : '';
+      html += '<tr>'
+        + '<td class="tabular"><strong>' + esc(d.id) + '</strong></td>'
+        + '<td>' + esc(v.influencer || '—') + '</td>'
+        + '<td class="tabular">' + (v.discountPercent||0) + '% off + ' + (v.bonusDays||0) + ' bonus days' + expiryNote + '</td>'
+        + '<td class="tabular">' + esc(uses) + '</td>'
+        + '<td class="tabular"><strong>' + ((stats[d.id]||{}).count || 0) + '</strong></td>'
+        + '<td class="tabular">৳' + esc(Math.round((stats[d.id]||{}).sales || 0)) + '</td>'
+        + '<td>' + badge + '</td>'
+        + '<td><div class="row" style="flex-wrap:nowrap;">'
+        +   '<button class="btn btn-ghost btn-sm" data-promo-toggle="' + esc(d.id) + '" data-active="' + (v.active ? '1' : '0') + '">' + (v.active ? 'Turn off' : 'Turn on') + '</button>'
+        +   '<button class="btn btn-danger btn-sm" data-promo-delete="' + esc(d.id) + '">Delete</button>'
+        + '</div></td></tr>';
+    });
+    tbody.innerHTML = html;
+    tbody.querySelectorAll('[data-promo-toggle]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        b.disabled = true;
+        db.collection('promoCodes').doc(b.dataset.promoToggle)
+          .update({ active: b.dataset.active !== '1' })
+          .then(()=>{ toast('Promo code updated'); loadPromo(); })
+          .catch(e=>{ toast('Could not update — ' + e.message); loadPromo(); });
+      });
+    });
+    tbody.querySelectorAll('[data-promo-delete]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const code = b.dataset.promoDelete;
+        if(!confirm(code + ' delete? This code will stop working.')) return;
+        b.disabled = true;
+        db.collection('promoCodes').doc(code).delete()
+          .then(()=>{ toast('Promo code ' + code + ' deleted'); loadPromo(); })
+          .catch(e=>{ toast('Could not delete — ' + e.message); loadPromo(); });
+      });
+    });
+  }).catch(e=>{
+    if(tbody) tbody.innerHTML = '<tr><td class="empty err">Could not load: ' + esc(e.message) + '</td></tr>';
+  });
+
+  if(rtbody) rtbody.innerHTML = '<tr><td class="empty">Loading…</td></tr>';
+  db.collection('promoRedemptions').orderBy('redeemedAt','desc').limit(200).get().then(res=>{
+    if(!rtbody) return;
+    if(res.empty){ rtbody.innerHTML = '<tr><td class="empty">Nobody has used a promo code yet.</td></tr>'; return; }
+    let html = '<tr><th>Code</th><th>Influencer</th><th>Pair code</th><th>Offer</th><th>When</th></tr>';
+    res.forEach(d=>{
+      const v = d.data();
+      html += '<tr>'
+        + '<td class="tabular"><strong>' + esc(v.code || '—') + '</strong></td>'
+        + '<td>' + esc(v.influencer || '—') + '</td>'
+        + '<td class="tabular">' + esc(v.pairCode || '—') + '</td>'
+        + '<td class="tabular">' + (v.discountPercent||0) + '% + ' + (v.bonusDays||0) + ' days</td>'
+        + '<td class="tabular">' + esc(fmtDate(v.redeemedAt)) + '</td></tr>';
+    });
+    rtbody.innerHTML = html;
+  }).catch(e=>{
+    if(rtbody) rtbody.innerHTML = '<tr><td class="empty err">Could not load: ' + esc(e.message) + '</td></tr>';
+  });
 }
 
 // ---------------- auth state ----------------
