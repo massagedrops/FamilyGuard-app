@@ -289,6 +289,10 @@ function renderMain(){
         </div>
         <div id="pairsSummary" class="sub tabular"></div>
         <div class="row" style="align-items:center;">
+          <button class="btn" id="noticeAllBtn" style="width:auto;">🔔 Send notice to all trial-ended</button>
+          <span class="sub">Parent ফোনে notification + অ্যাপে banner যাবে: trial শেষ, WhatsApp Support-এ যোগাযোগ করুন।</span>
+        </div>
+        <div class="row" style="align-items:center;">
           <button class="filterbtn on" data-pairs-view="all">All</button>
           <button class="filterbtn" data-pairs-view="connected">🟢 Connected</button>
           <button class="filterbtn" data-pairs-view="waiting">⚪ Waiting for child</button>
@@ -308,6 +312,7 @@ function renderMain(){
   document.getElementById('promoRefreshBtn').addEventListener('click', loadPromo);
   document.getElementById('promoCreateBtn').addEventListener('click', createPromoCode);
   document.getElementById('pairsFilter').addEventListener('input', renderPairsTable);
+  document.getElementById('noticeAllBtn').addEventListener('click', sendNoticeAll);
   document.querySelectorAll('[data-pairs-view]').forEach(b=>{
     b.addEventListener('click', ()=>{
       pairsView = b.dataset.pairsView;
@@ -570,7 +575,7 @@ function renderPairsTable(){
   if(filter) rows = rows.filter(r => r.code.includes(filter));
   if(rows.length === 0){ tbody.innerHTML = '<tr><td class="empty">No pair codes found.</td></tr>'; return; }
   tbody.innerHTML = `
-    <tr><th>Code</th><th>Connection</th><th>Plan</th><th>PRO until</th><th>Status</th><th>Last active</th></tr>
+    <tr><th>Code</th><th>Connection</th><th>Plan</th><th>PRO until</th><th>Status</th><th>Last active</th><th>Notice</th></tr>
   ` + rows.map(r=>{
     const exp = r.data.proExpiresAt;
     let badge;
@@ -595,8 +600,47 @@ function renderPairsTable(){
       <td class="tabular">${fmtDate(exp)}</td>
       <td>${badge}</td>
       <td class="tabular">${lastActive}</td>
+      <td>${trialState(r.data, now) === 'ended'
+        ? `<button class="btn-ghost noticeBtn" data-code="${esc(r.code)}" style="border-radius:8px; padding:4px 9px; font-size:0.78rem; font-weight:600;">🔔 Notice</button>`
+        + (r.data.noticeAt ? `<div class="sub">sent ${esc(fmtRelative(r.data.noticeAt))}</div>` : '')
+        : '<span class="sub">—</span>'}</td>
     </tr>`;
   }).join('');
+  document.querySelectorAll('.noticeBtn').forEach(b=>{
+    b.addEventListener('click', ()=> sendNotice([b.dataset.code], b));
+  });
+}
+
+// Admin notice: writes noticeAt to the pair doc. The parent app shows a
+// notification + banner (support wording only, no price/discount in app).
+function sendNotice(codes, btn){
+  if(!codes.length){ toast('No trial-ended pairs.'); return Promise.resolve(); }
+  if(btn) btn.disabled = true;
+  const now = Date.now();
+  const chunks = [];
+  for(let i=0;i<codes.length;i+=400) chunks.push(codes.slice(i,i+400));
+  return chunks.reduce((chain, chunk)=> chain.then(()=>{
+    const batch = db.batch();
+    chunk.forEach(code=> batch.update(db.collection('pairs').doc(code), { noticeAt: now }));
+    return batch.commit();
+  }), Promise.resolve()).then(()=>{
+    codes.forEach(code=>{
+      const r = pairsCache.find(x=> x.code === code);
+      if(r) r.data.noticeAt = now;
+    });
+    toast('🔔 Notice sent to ' + codes.length + ' parent phone(s)');
+    renderPairsTable();
+  }).catch(e=>{
+    toast('Notice failed: ' + e.message);
+    if(btn) btn.disabled = false;
+  });
+}
+function sendNoticeAll(){
+  const now = Date.now();
+  const codes = pairsCache.filter(r=> trialState(r.data, now) === 'ended').map(r=> r.code);
+  if(!codes.length){ toast('No trial-ended pairs.'); return; }
+  if(!confirm('Send trial-ended notice to ' + codes.length + ' parent phones?')) return;
+  sendNotice(codes, document.getElementById('noticeAllBtn'));
 }
 
 

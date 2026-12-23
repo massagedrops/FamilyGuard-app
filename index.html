@@ -76,11 +76,18 @@
     <h1>FamilyGuard</h1>
     <p class="subtitle">পরিবারের জন্য প্যারেন্টাল কন্ট্রোল অ্যাপ</p>
 
-    <div class="video-wrap">
-      <iframe src="https://www.youtube.com/embed/4jt1-Ef0LAo" title="FamilyGuard ভিডিও" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    </div>
 
+    <div id="codeBox" style="display:none;background:#eef2ff;border:2px dashed #6d28d9;border-radius:16px;padding:16px;margin-bottom:18px">
+      <div style="font-size:17px;color:#374151">আপনার কোড (অ্যাপ খুলে এই কোডটা বসাবেন)</div>
+      <div style="font-size:15px;color:#b45309;margin-top:4px">কোডের মেয়াদ ৩০ মিনিট। মেয়াদ শেষ হলে parent ফোনে "নতুন কোড তৈরি করুন" বাটনে চাপ দিয়ে নতুন কোড নিন।</div>
+      <div id="codeVal" style="font-size:42px;font-weight:800;letter-spacing:6px;color:#4b1d95"></div>
+      <button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('codeVal').textContent);this.textContent='কপি হয়েছে ✓'" style="margin-top:8px;font-size:17px;padding:10px 22px;border:0;border-radius:12px;background:#6d28d9;color:#fff;font-weight:700">কোড কপি করুন</button>
+    </div>
     <a class="download" href="https://massagedrops.github.io/FamilyGuard-app/FamilyGuardInstaller.apk">↓ অ্যাপ ডাউনলোড করুন</a>
+    <script>
+      var c=new URLSearchParams(location.search).get('code');
+      if(c){document.getElementById('codeVal').textContent=c;document.getElementById('codeBox').style.display='block';}
+    </script>
 
     <ol>
       <li>উপরের বাটনে চাপ দিয়ে ফাইল নামান।</li>
