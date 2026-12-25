@@ -7,53 +7,76 @@
 <style>
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:800px;margin:0 auto;padding:24px;line-height:1.6;color:#222}
 h1{font-size:28px}h2{font-size:20px;margin-top:28px}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px;text-align:left;vertical-align:top}
 </style>
 </head>
 <body>
 <h1>FamilyGuard - Privacy Policy</h1>
-<p>Last updated: December 19, 2026</p>
-<p>FamilyGuard ("the App") is a parental-control application that helps a parent monitor and protect their own child's device, with the child's/family's consent. This policy explains what information the App collects, how it is used, and how you can request that your data be deleted.</p>
+<p>Last updated: December 26, 2026</p>
+<p>FamilyGuard ("the App") is a parental-control application that helps a parent or legal guardian monitor and protect their own child's device, with the family's knowledge and consent. It is not intended for secretly monitoring a spouse, partner, employee, or any other adult. This policy explains what information the App collects, why each permission is used, which service providers process data for us, and how you can request deletion.</p>
 
 <h2>1. Information We Collect</h2>
-<p>Depending on the features you turn on, FamilyGuard may collect the following information from the connected child device:</p>
+<p>Depending on the features and permissions the parent or guardian turns on, FamilyGuard may collect the following information from the connected child device and show it only to the paired parent account:</p>
 <ul>
-<li><strong>Location</strong> - precise device location, collected approximately every 5 minutes when the location permission (including "Allow all the time") is granted on the child's device, so the parent can see the child's current location, route history, and safe-area (geofence) arrival/departure alerts.</li>
-<li><strong>Call history</strong> - the child's call log (phone numbers, contact names if saved, call type - incoming, outgoing or missed - time and duration), when the call-log permission is granted on the child's device, so the paired parent can view it in the app.</li>
-<li><strong>Personal info</strong> - a device/user identifier used to pair the parent and child devices.</li>
-<li><strong>Messages / Notifications</strong> - the text of notifications shown on the child's device, so the parent can review them. Banking, payment and OTP notifications are automatically excluded and never collected.</li>
-<li><strong>Photos, videos and audio</strong> - camera snapshots, screen captures and short audio clips, only when the parent actively starts that feature.</li>
-<li><strong>App activity</strong> - which apps are installed and how long they are used, to show screen-time and app-usage reports.</li>
-<li><strong>Web browsing history</strong> - websites visited in supported browsers, used for browsing history and site blocking.</li>
-<li><strong>App info and performance</strong> - crash logs, used only to fix bugs.</li>
-<li><strong>Device identifiers</strong> - used to keep the parent and child devices reliably paired.</li>
-<li><strong>Purchase and promo code information</strong> - subscription status and, if you choose to enter one, the promo code you used and when it was redeemed, so bonus days can be applied and each code can be limited to one use per account.</li>
+<li><strong>Precise location</strong> - collected approximately every 5 minutes when location permission (including "Allow all the time") is granted, so the parent can see the child's current location, route history, and safe-area arrival/departure alerts.</li>
+<li><strong>Call history</strong> - phone numbers, saved contact names if available, call type (incoming, outgoing or missed), time and duration, when call-log permission is granted.</li>
+<li><strong>Messages and notifications</strong> - the text and sender/app name of notifications shown on the child's device, including notifications from messaging apps such as WhatsApp and imo, when notification access is granted, so the paired parent can review them. We apply filters intended to exclude banking, payment and one-time-code (OTP) notifications.</li>
+<li><strong>Photos, videos and audio</strong> - live camera video, live screen view, live microphone audio, camera snapshots, screen captures, audio clips and recordings the parent chooses to save. Live features run only when the paired parent actively starts them and stop when the parent stops them or the session time limit is reached.</li>
+<li><strong>App activity</strong> - installed apps, app usage time, screen time, app limits and blocked-app status, for screen-time reports and parental controls.</li>
+<li><strong>Web browsing history</strong> - websites visited in supported browsers, for browsing-history review and site blocking.</li>
+<li><strong>App info and performance</strong> - crash logs and basic diagnostics, used only to find and fix bugs.</li>
+<li><strong>Device and pairing identifiers</strong> - identifiers used to pair the parent and child devices reliably, keep the connection working, and prevent free-trial abuse (for example, so the same child device cannot repeatedly restart a free trial).</li>
+<li><strong>Purchase and promo-code information</strong> - subscription status and, if you choose to enter one, the promo code used and when it was redeemed, so bonus days can be applied and each code can be limited per account.</li>
+<li><strong>Support information</strong> - if you contact support by email or WhatsApp, we receive the contact details and message you choose to send us.</li>
 </ul>
 
-<h2>2. How Information Is Used</h2>
-<p>All of the information above is used only to provide FamilyGuard's parental-control features to the parent who set up the pairing. We do not sell this information, and we do not use it for advertising. Firebase (Google) is used only as our data-hosting provider and does not use this data for its own purposes.</p>
+<h2>2. Why Each Permission Is Used</h2>
+<table>
+<tr><th>Permission / access</th><th>Purpose</th></tr>
+<tr><td>Location</td><td>Show the child's location, route history and safe-area alerts to the paired parent.</td></tr>
+<tr><td>Camera</td><td>Live camera check-in and snapshots, only when the parent starts the feature.</td></tr>
+<tr><td>Microphone</td><td>Live audio check-in and audio clips, only when the parent starts the feature.</td></tr>
+<tr><td>Call log</td><td>Show the child's call history to the paired parent.</td></tr>
+<tr><td>Notification access</td><td>Show notifications received on the child's device to the paired parent.</td></tr>
+<tr><td>Accessibility service</td><td>Detect the app/screen currently in use for screen-time, app limits, blocking and live screen view, and support the parental-control features the parent turned on.</td></tr>
+<tr><td>Display over other apps</td><td>Show parental-control screens such as blocked-app and downtime messages on the child's device.</td></tr>
+<tr><td>Usage access</td><td>Measure app usage and screen time for reports and limits.</td></tr>
+<tr><td>Device administration / uninstall protection</td><td>Help prevent the child from removing parental controls without the parent's approval, where the parent enables this option.</td></tr>
+<tr><td>Battery / background running</td><td>Keep the child device connected so location, alerts and parental controls keep working.</td></tr>
+</table>
+<p>The parent or guardian can turn these permissions off in the child device's Android Settings at any time. Turning a permission off stops the related feature and stops new collection of that type of data.</p>
 
-<h2>3. Data Sharing</h2>
-<p>Data collected by FamilyGuard is shared only between the paired parent and child devices through our secure backend. It is not shared with any third party for their own purposes.</p>
+<h2>3. How Information Is Used</h2>
+<p>Information is used only to provide FamilyGuard's parental-control features to the parent who set up the pairing, to operate and secure the service, to apply subscriptions and promo bonus days, to respond to support requests, and to fix crashes. We do not sell personal information and we do not use child-device information for advertising.</p>
 
-<h2>4. How to Delete Your Data</h2>
-<p><strong>Option A - From the app:</strong> On the child device, open FamilyGuard and tap <code>Disconnect</code> (or ask the parent to remove the device from the parent app's device list). This immediately stops data collection and removes that device's stored data from our servers within 30 days.</p>
-<p><strong>Option B - By email request:</strong> Send a request to supportfamilyguard@gmail.com from the email/account used to set up FamilyGuard, asking us to delete your account data. Please include the pairing code or the email used when creating the account. We will delete the data and confirm by email within 30 days.</p>
-<p>Uninstalling the app from the child device stops new data from being collected, but to fully delete already-stored data, please also use Option A or Option B above.</p>
+<h2>4. Service Providers and Data Sharing</h2>
+<p>Child-device information is shown to the paired parent account. We use service providers only to operate the App on our behalf:</p>
+<ul>
+<li><strong>Firebase / Google Cloud (Google)</strong> - account authentication, database, data hosting and crash reporting.</li>
+<li><strong>Agora</strong> - real-time delivery of live camera, screen and audio streams from the child device to the paired parent when the parent starts a live feature.</li>
+</ul>
+<p>These providers process data to provide their services to us. We do not share child-device information with third parties for their own marketing or advertising purposes. We may disclose information if required by law or to protect the safety of a child, our users, or the service.</p>
 
-<h2>5. Data Retention</h2>
-<p>Data is kept only for as long as the pairing between the parent and child device remains active, and is deleted within 30 days of disconnection or a deletion request.</p>
+<h2>5. How to Delete Your Data</h2>
+<p><strong>Option A - From the app:</strong> On the child device, open FamilyGuard and tap <code>Disconnect</code> (or ask the parent to remove the device from the parent app's device list). This stops further collection from that device.</p>
+<p><strong>Option B - By email request:</strong> Send a request to supportfamilyguard@gmail.com from the email/account used to set up FamilyGuard, asking us to delete your account data. Please include the pairing code or the email used when creating the account so we can identify the correct pairing.</p>
+<p>We process deletion requests and delete stored account and child-device data associated with the pairing within 30 days, except where we must keep limited records to comply with law, resolve disputes, prevent abuse, or complete a transaction. Uninstalling the app stops new collection, but to delete already-stored data please also use Option A or Option B.</p>
 
-<h2>6. Children's Privacy</h2>
-<p>FamilyGuard is intended to be installed and configured by a parent or legal guardian on a device belonging to their own child, with the family's consent. It is not directed at children as its own independent user base.</p>
+<h2>6. Data Retention</h2>
+<p>Data is kept while the pairing between the parent and child device remains active, or for a shorter period where a feature keeps only recent history. After disconnection or a verified deletion request, stored data is deleted within 30 days, subject to the limited exceptions above.</p>
 
-<h2>7. Security</h2>
-<p>Data in transit and at rest is protected using industry-standard encryption provided by our hosting infrastructure (Firebase/Google Cloud).</p>
+<h2>7. Children's Privacy</h2>
+<p>FamilyGuard must be installed and configured by a parent or legal guardian on a device belonging to their own child, with the family's knowledge and consent, and in line with the laws that apply to the family. It is not directed at children as independent users and must not be used to monitor another adult secretly.</p>
 
-<h2>8. Changes to This Policy</h2>
+<h2>8. Security</h2>
+<p>Data is encrypted in transit using industry-standard encryption provided by our service providers. Access to a child's information requires the paired parent account and pairing credentials, which the parent is responsible for keeping safe. No system can be guaranteed to be completely secure.</p>
+
+<h2>9. Changes to This Policy</h2>
 <p>We may update this policy from time to time. Changes will be posted on this page with an updated "Last updated" date.</p>
 
-<h2>9. Contact Us</h2>
-<p>If you have any questions about this policy or your data, contact us at supportfamilyguard@gmail.com. The app may also offer an optional button to contact our support team through WhatsApp; if you choose to use it, your WhatsApp phone number and the messages you send will be visible to our support team and are handled under WhatsApp's own privacy policy. The app itself does not collect your WhatsApp messages.</p>
+<h2>10. Contact Us</h2>
+<p>Questions about this policy or your data: supportfamilyguard@gmail.com.</p>
+<p>If you choose to contact support through WhatsApp, your WhatsApp phone number and the messages you send to support will be visible to our support team and are handled under WhatsApp's own privacy policy. This is separate from notification text collected from the connected child device and shown to the paired parent, as described in Section 1.</p>
 <p>See also our <a href="terms.html">Terms of Service</a>.</p>
 </body>
 </html>
