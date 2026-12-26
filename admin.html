@@ -299,6 +299,7 @@ function renderMain(){
           <button class="filterbtn" data-pairs-view="waiting">⚪ Waiting for child</button>
           <button class="filterbtn" data-pairs-view="trial-running">⏳ Trial running</button>
           <button class="filterbtn" data-pairs-view="trial-ended">⌛ Trial ended</button>
+          <button class="filterbtn" data-pairs-view="pro">⭐ PRO active</button>
           <input type="text" id="pairsFilter" placeholder="Filter by pair code…" class="tabular" style="max-width:220px; flex:1; min-width:140px;">
         </div>
         <div class="tablewrap">
@@ -318,7 +319,7 @@ function renderMain(){
     b.addEventListener('click', ()=>{
       pairsView = b.dataset.pairsView;
       document.querySelectorAll('[data-pairs-view]').forEach(x=> x.classList.toggle('on', x === b));
-      renderPairsTable();
+      if(pairsView === 'pro') loadProPairs(); else renderPairsTable();
     });
   });
 
@@ -535,6 +536,19 @@ function loadPairs(){
     if(tbody) tbody.innerHTML = `<tr><td class="empty err">Could not load: ${esc(e.message)}</td></tr>`;
   });
 }
+// PRO view: fetch only active-PRO pairs from server (few reads), merge
+// into cache so older PRO pairs outside recent-300 also show.
+function loadProPairs(){
+  const now = Date.now();
+  db.collection('pairs').where('proExpiresAt','>',now).get().then(res=>{
+    res.forEach(d=>{
+      const i = pairsCache.findIndex(r=> r.code === d.id);
+      if(i >= 0) pairsCache[i].data = d.data();
+      else pairsCache.unshift({ code: d.id, data: d.data() });
+    });
+    renderPairsTable();
+  }).catch(e=> toast('Could not load PRO pairs: ' + e.message));
+}
 // Exact-code search: if a full 6-digit code is not in the recent-300
 // cache, fetch just that one document (1 read).
 let searchTimer = null;
@@ -614,6 +628,7 @@ function renderPairsTable(){
   else if(pairsView === 'waiting') rows = rows.filter(r => !isPairConnected(r.data));
   else if(pairsView === 'trial-running') rows = rows.filter(r => trialState(r.data, now) === 'running');
   else if(pairsView === 'trial-ended') rows = rows.filter(r => trialState(r.data, now) === 'ended');
+  else if(pairsView === 'pro') rows = rows.filter(r => r.data.proExpiresAt && r.data.proExpiresAt > now);
   if(filter) rows = rows.filter(r => r.code.includes(filter));
   if(rows.length === 0){ tbody.innerHTML = '<tr><td class="empty">No pair codes found.</td></tr>'; return; }
   tbody.innerHTML = `
