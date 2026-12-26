@@ -169,6 +169,7 @@ function renderLogin(err){
 
 // ---------------- render: main ----------------
 let pairsCache = [];
+let pairsCounts = null; // cheap count() aggregates, not full collection reads
 let pairsView = 'all'; // all | connected | waiting | trial-running | trial-ended
 let pendingCache = [];
 
@@ -311,7 +312,7 @@ function renderMain(){
   document.getElementById('onlineRefreshBtn').addEventListener('click', loadOnline);
   document.getElementById('promoRefreshBtn').addEventListener('click', loadPromo);
   document.getElementById('promoCreateBtn').addEventListener('click', createPromoCode);
-  document.getElementById('pairsFilter').addEventListener('input', renderPairsTable);
+  document.getElementById('pairsFilter').addEventListener('input', onPairsFilter);
   document.getElementById('noticeAllBtn').addEventListener('click', sendNoticeAll);
   document.querySelectorAll('[data-pairs-view]').forEach(b=>{
     b.addEventListener('click', ()=>{
@@ -491,18 +492,66 @@ function renderPending(){
   });
 }
 
+const TRIAL_MS = 72 * 60 * 60 * 1000;
+function countOf(query){
+  // Firestore count() aggregation: billed as a tiny fraction of reading
+  // every document. Falls back to a normal get only if unavailable.
+  if(query.count) return query.count().get().then(r=> r.data().count);
+  return query.get().then(r=> r.size);
+}
 function loadPairs(){
   const tbody = document.querySelector('#pairsTable tbody');
   if(tbody) tbody.innerHTML = '<tr><td class="empty">Loading…</td></tr>';
-  db.collection('pairs').get().then(res=>{
+  const now = Date.now(), DAY = 24*60*60*1000;
+  const pairs = db.collection('pairs');
+  // Table: only the 300 most recent pairs (was: every pair, 2500+ reads
+  // per page open). Older codes are fetched by exact search below.
+  const tableQ = pairs.orderBy('created','desc').limit(300).get()
+    .catch(()=> pairs.limit(300).get());
+  const countsQ = Promise.all([
+    countOf(pairs),
+    countOf(pairs.where('childUid','!=','')),
+    countOf(pairs.where('proExpiresAt','>',now)),
+    countOf(pairs.where('infoAt','>',now-DAY)),
+    countOf(pairs.where('infoAt','>',now-7*DAY)),
+    // Trial-running candidates only (started within 3 days), filtered below.
+    pairs.where('trialStart','>',now-TRIAL_MS).get()
+  ]);
+  Promise.all([tableQ, countsQ]).then(([res, c])=>{
     const docs = [];
     res.forEach(d=> docs.push({ code: d.id, data: d.data() }));
-    docs.sort((a,b)=> (b.data.proExpiresAt||0) - (a.data.proExpiresAt||0));
     pairsCache = docs;
+    let trialRunning = 0;
+    c[5].forEach(d=>{ if(trialState(d.data(), now) === 'running') trialRunning++; });
+    const connected = c[1], proActive = c[2];
+    pairsCounts = {
+      total: c[0], connected, proActive,
+      usedLast24h: c[3], usedLast7d: c[4],
+      trialRunning,
+      trialEnded: Math.max(0, connected - proActive - trialRunning)
+    };
     renderPairsTable();
   }).catch(e=>{
     if(tbody) tbody.innerHTML = `<tr><td class="empty err">Could not load: ${esc(e.message)}</td></tr>`;
   });
+}
+// Exact-code search: if a full 6-digit code is not in the recent-300
+// cache, fetch just that one document (1 read).
+let searchTimer = null;
+function onPairsFilter(){
+  renderPairsTable();
+  const filterEl = document.getElementById('pairsFilter');
+  const code = filterEl ? filterEl.value.trim() : '';
+  if(code.length !== 6 || pairsCache.some(r=> r.code === code)) return;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(()=>{
+    db.collection('pairs').doc(code).get().then(d=>{
+      if(d.exists && !pairsCache.some(r=> r.code === code)){
+        pairsCache.unshift({ code: d.id, data: d.data() });
+        renderPairsTable();
+      }
+    }).catch(()=>{});
+  }, 400);
 }
 
 // A pair is "connected" when the child phone has actually joined it:
@@ -517,7 +566,6 @@ function isPairConnected(data){
 // Free trial: 3 days (72h), separate from paid PRO (proExpiresAt).
 // Mirrors the parent app: trial counts from trialStart, falling back to
 // the pair's created time when trialStart was never written (old pairs).
-const TRIAL_MS = 72 * 60 * 60 * 1000;
 function trialStartOf(data){
   if(data.trialStart && data.trialStart > 0) return data.trialStart;
   if(data.created && data.created > 0) return data.created;
@@ -548,23 +596,17 @@ function renderPairsTable(){
   const now = Date.now();
   const DAY = 24*60*60*1000;
 
-  if(summaryEl){
-    const total = pairsCache.length;
-    const proActive = pairsCache.filter(r => r.data.proExpiresAt && r.data.proExpiresAt > now).length;
-    const usedLast24h = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < DAY).length;
-    const usedLast7d = pairsCache.filter(r => r.data.infoAt && (now - r.data.infoAt) < 7*DAY).length;
-    const connected = pairsCache.filter(r => isPairConnected(r.data)).length;
+  if(summaryEl && pairsCounts){
+    const { total, connected, proActive, usedLast24h, usedLast7d, trialRunning, trialEnded } = pairsCounts;
     const connEl = document.getElementById('connectedCount');
     if(connEl) connEl.textContent = connected + ' / ' + total;
     const waitEl = document.getElementById('waitingCount');
     if(waitEl) waitEl.textContent = '· Waiting for child: ' + (total - connected);
-    const trialRunning = pairsCache.filter(r => trialState(r.data, now) === 'running').length;
-    const trialEnded = pairsCache.filter(r => trialState(r.data, now) === 'ended').length;
     const trEl = document.getElementById('trialRunningCount');
     if(trEl) trEl.textContent = trialRunning;
     const teEl = document.getElementById('trialEndedCount');
     if(teEl) teEl.textContent = trialEnded;
-    summaryEl.innerHTML = `Total paired: <strong>${total}</strong> &nbsp;·&nbsp; PRO active: <strong>${proActive}</strong> &nbsp;·&nbsp; Used in last 24h: <strong>${usedLast24h}</strong> &nbsp;·&nbsp; Used in last 7 days: <strong>${usedLast7d}</strong>`;
+    summaryEl.innerHTML = `Total paired: <strong>${total}</strong> &nbsp;·&nbsp; PRO active: <strong>${proActive}</strong> &nbsp;·&nbsp; Used in last 24h: <strong>${usedLast24h}</strong> &nbsp;·&nbsp; Used in last 7 days: <strong>${usedLast7d}</strong> &nbsp;·&nbsp; Table shows recent ${pairsCache.length} — search a code for older pairs`;
   }
 
   let rows = pairsCache;
@@ -637,10 +679,20 @@ function sendNotice(codes, btn){
 }
 function sendNoticeAll(){
   const now = Date.now();
-  const codes = pairsCache.filter(r=> trialState(r.data, now) === 'ended').map(r=> r.code);
-  if(!codes.length){ toast('No trial-ended pairs.'); return; }
-  if(!confirm('Send trial-ended notice to ' + codes.length + ' parent phones?')) return;
-  sendNotice(codes, document.getElementById('noticeAllBtn'));
+  const btn = document.getElementById('noticeAllBtn');
+  if(btn) btn.disabled = true;
+  // Only connected pairs can be trial-ended; read just those (not all pairs).
+  db.collection('pairs').where('childUid','!=','').get().then(res=>{
+    const codes = [];
+    res.forEach(d=>{ if(trialState(d.data(), now) === 'ended') codes.push(d.id); });
+    if(btn) btn.disabled = false;
+    if(!codes.length){ toast('No trial-ended pairs.'); return; }
+    if(!confirm('Send trial-ended notice to ' + codes.length + ' parent phones?')) return;
+    sendNotice(codes, btn);
+  }).catch(e=>{
+    if(btn) btn.disabled = false;
+    toast('Could not load trial-ended pairs: ' + e.message);
+  });
 }
 
 
