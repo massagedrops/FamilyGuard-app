@@ -185,6 +185,23 @@ function renderMain(){
         </div>
       </div>
 
+
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h2>📡 Live engine — LiveKit vs Agora</h2>
+          <button class="btn-ghost" id="liveStatsRefreshBtn" style="border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:600;">↻ Refresh</button>
+        </div>
+        <div class="tabular" style="display:flex; gap:16px; flex-wrap:wrap;">
+          <span>আজকে LiveKit session: <strong id="lkToday" style="font-size:1.05rem;">…</strong></span>
+          <span>আজকে Agora session: <strong id="agToday" style="font-size:1.05rem;">…</strong></span>
+        </div>
+        <div class="tabular" style="display:flex; gap:16px; flex-wrap:wrap;">
+          <span>শেষ live LiveKit-এ চলেছে এমন customer: <strong id="lkCustomers">…</strong></span>
+          <span>শেষ live Agora-তে: <strong id="agCustomers">…</strong></span>
+        </div>
+        <p class="hint">Session = একবার live চালু হয়ে ছবি আসা (Camera/Screen Mirror দুটোই)। শুধু নতুন parent update-ওয়ালা ফোন থেকে গোনা হয়, তাই প্রথম দিন সংখ্যা কম দেখাবে। Agora session কমতে কমতে ০ হলে বুঝবেন সবাই LiveKit-এ চলে গেছে।</p>
+      </div>
+
       <div class="card">
         <h2>🎁 Grant free PRO</h2>
         <p class="hint">No payment needed — extends on top of any time already left on the code.</p>
@@ -312,6 +329,7 @@ function renderMain(){
   document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadPending(); loadPairs(); loadOnline(); });
   document.getElementById('onlineRefreshBtn').addEventListener('click', loadOnline);
   document.getElementById('promoRefreshBtn').addEventListener('click', loadPromo);
+  document.getElementById('liveStatsRefreshBtn').addEventListener('click', loadLiveStats);
   document.getElementById('promoCreateBtn').addEventListener('click', createPromoCode);
   document.getElementById('pairsFilter').addEventListener('input', onPairsFilter);
   document.getElementById('noticeAllBtn').addEventListener('click', sendNoticeAll);
@@ -344,6 +362,7 @@ function renderMain(){
   loadPairs();
   loadPromo();
   loadOnline();
+  loadLiveStats();
   // Keep the online count fresh while the page is open and visible.
   clearInterval(window._onlineTimer);
   window._onlineTimer = setInterval(()=>{
@@ -405,6 +424,27 @@ function bindRevokeAsk(){
       });
     });
   });
+}
+
+
+// Live engine usage: today's session counters (liveStats/{Bangladesh date})
+// + how many pairs last ran live on each engine (pairs.liveEngine).
+function loadLiveStats(){
+  const lkT = document.getElementById('lkToday');
+  if(!lkT) return;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka',
+    year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  db.collection('liveStats').doc(day).get().then(d=>{
+    const v = d.exists ? d.data() : {};
+    const a = document.getElementById('lkToday'); if(a) a.textContent = v.livekit || 0;
+    const b = document.getElementById('agToday'); if(b) b.textContent = v.agora || 0;
+  }).catch(()=>{});
+  countOf(db.collection('pairs').where('liveEngine','==','livekit')).then(n=>{
+    const el = document.getElementById('lkCustomers'); if(el) el.textContent = n;
+  }).catch(()=>{});
+  countOf(db.collection('pairs').where('liveEngine','==','agora')).then(n=>{
+    const el = document.getElementById('agCustomers'); if(el) el.textContent = n;
+  }).catch(()=>{});
 }
 
 // ---------------- data ops (mirrors AdminApprovalActivity.java) ----------------
