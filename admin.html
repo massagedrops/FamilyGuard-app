@@ -380,14 +380,14 @@ function renderMain(){
   }, 30000);
 }
 
-// "Online now" = pair phones that reported in the last 10 minutes.
+// "Online now" = pair phones that reported in the last 16 minutes.
 // Child phones send a heartbeat (infoAt) about every 5 minutes while the
 // monitor service runs, so 10 minutes allows one missed heartbeat.
 // The query only reads recently-active pair docs, not the whole list.
 function loadOnline(){
   const countEl = document.getElementById('onlineCount');
   if(!countEl) return;
-  const cutoff = Date.now() - 10*60*1000;
+  const cutoff = Date.now() - 16*60*1000;
   db.collection('pairs').where('infoAt', '>', cutoff).get().then(res=>{
     const el = document.getElementById('onlineCount');
     if(!el) return;
