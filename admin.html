@@ -573,8 +573,10 @@ function loadPairs(){
   const pairs = db.collection('pairs');
   // Table: only the 300 most recent pairs (was: every pair, 2500+ reads
   // per page open). Older codes are fetched by exact search below.
-  const tableQ = pairs.orderBy('created','desc').limit(300).get()
-    .catch(()=> pairs.limit(300).get());
+  // Only connected pairs in the table (waiting pairs are not shown and
+  // not read); exact-code search still finds any older/waiting code.
+  const tableQ = pairs.where('childUid','!=','').limit(150).get()
+    .catch(()=> pairs.limit(150).get());
   const countsQ = Promise.all([
     countOf(pairs),
     countOf(pairs.where('childUid','!=','')),
