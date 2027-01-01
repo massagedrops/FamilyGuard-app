@@ -203,6 +203,16 @@ function renderMain(){
       </div>
 
       <div class="card">
+        <h2>⭐ PRO customer হিসাব</h2>
+        <div class="tabular" style="display:flex; gap:16px; flex-wrap:wrap;">
+          <span>Play Store থেকে কেনা: <strong id="proPlayCount" style="font-size:1.05rem;">…</strong> জন</span>
+          <span>বিকাশ/manual: <strong id="proManualCount" style="font-size:1.05rem;">…</strong> জন</span>
+          <span>Family plan-এ share পাওয়া বাড়তি device: <strong id="proFamilyCount" style="font-size:1.05rem;">…</strong>টি</span>
+        </div>
+        <p class="hint">একজন customer-এর একাধিক device থাকলে মূল কেনাটা একবারই গোনা হয়, বাকিগুলো family share-এ আলাদা দেখায়। নিজের/test ফোনে manual PRO দেওয়া থাকলে সেগুলোও manual-এ গোনা হবে।</p>
+      </div>
+
+      <div class="card">
         <h2>🎁 Grant free PRO</h2>
         <p class="hint">No payment needed — extends on top of any time already left on the code.</p>
         <input type="text" id="grantCode" placeholder="Pair code, e.g. 582913" maxlength="6" class="tabular">
@@ -540,6 +550,22 @@ function countOf(query){
   if(query.count) return query.count().get().then(r=> r.data().count);
   return query.get().then(r=> r.size);
 }
+
+function renderProCounts(snap){
+  const byParent = {};
+  snap.forEach(d=>{
+    const data = d.data();
+    const key = data.parentUid || ('code:' + d.id);
+    (byParent[key] = byParent[key] || []).push(data);
+  });
+  let play = 0, manual = 0, family = 0;
+  Object.values(byParent).forEach(list=>{
+    if(list.some(x=> x.planType)) manual++; else play++;
+    family += Math.max(0, list.length - 1);
+  });
+  const set = (id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
+  set('proPlayCount', play); set('proManualCount', manual); set('proFamilyCount', family);
+}
 function loadPairs(){
   const tbody = document.querySelector('#pairsTable tbody');
   if(tbody) tbody.innerHTML = '<tr><td class="empty">Loading…</td></tr>';
@@ -552,7 +578,7 @@ function loadPairs(){
   const countsQ = Promise.all([
     countOf(pairs),
     countOf(pairs.where('childUid','!=','')),
-    countOf(pairs.where('proExpiresAt','>',now)),
+    pairs.where('proExpiresAt','>',now).get(),
     countOf(pairs.where('infoAt','>',now-DAY)),
     countOf(pairs.where('infoAt','>',now-7*DAY)),
     // Trial-running candidates only (started within 3 days), filtered below.
@@ -564,7 +590,8 @@ function loadPairs(){
     pairsCache = docs;
     let trialRunning = 0;
     c[5].forEach(d=>{ if(trialState(d.data(), now) === 'running') trialRunning++; });
-    const connected = c[1], proActive = c[2];
+    const connected = c[1], proActive = c[2].size;
+    renderProCounts(c[2]);
     pairsCounts = {
       total: c[0], connected, proActive,
       usedLast24h: c[3], usedLast7d: c[4],
